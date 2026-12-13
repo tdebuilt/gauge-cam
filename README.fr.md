@@ -1,5 +1,8 @@
 # Gauge Cam
 
+[![Dernière version](https://img.shields.io/github/v/release/tdebuilt/gauge-cam)](https://github.com/tdebuilt/gauge-cam/releases/latest)
+[![Licence : MIT](https://img.shields.io/github/license/tdebuilt/gauge-cam)](LICENSE)
+
 [English](README.md)
 
 Gauge Cam fait d'un ESP32-CAM un lecteur de jauge à aiguille, typiquement l'indicateur de niveau
@@ -59,4 +62,4 @@ Chaque étape en détail : [docs/setup.fr.md](docs/setup.fr.md).
 
 ## Licence
 
-MIT.
+MIT, voir [`LICENSE`](LICENSE). Du même auteur : [github.com/tdebuilt](https://github.com/tdebuilt).

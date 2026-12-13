@@ -1,5 +1,8 @@
 # Gauge Cam
 
+[![Latest release](https://img.shields.io/github/v/release/tdebuilt/gauge-cam)](https://github.com/tdebuilt/gauge-cam/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/tdebuilt/gauge-cam)](LICENSE)
+
 [Français](README.fr.md)
 
 Gauge Cam turns an ESP32-CAM into a reader for a needle gauge, typically the level gauge of a
@@ -59,4 +62,4 @@ Each step in detail: [docs/setup.md](docs/setup.md).
 
 ## License
 
-MIT.
+MIT, see [`LICENSE`](LICENSE). More from the same author: [github.com/tdebuilt](https://github.com/tdebuilt).
