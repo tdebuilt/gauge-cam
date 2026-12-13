@@ -1,5 +1,6 @@
 #include "mqtt.h"
 
+#include <algorithm>
 #include <PubSubClient.h>
 #include <WiFi.h>
 #include <esp_task_wdt.h>
@@ -25,6 +26,19 @@ bool ever_connected = false;
 uint32_t last_attempt_ms = 0;
 
 String topic(const char* leaf) { return base + "/" + leaf; }
+
+// The photo goes out in chunks, within a time budget: on a weak link a single
+// write of the whole JPEG kept the loop for more than the watchdog delay.
+constexpr size_t kPhotoChunk = 1024;
+constexpr uint32_t kPhotoBudgetMs = 20000;
+
+// Every message feeds the watchdog first: after a reconnection the loop sends
+// a dozen of them in a row, and WiFiClient::write may wait 10 s on each one
+// while the link is weak.
+bool publish(const String& t, const char* payload) {
+  esp_task_wdt_reset();
+  return client.publish(t.c_str(), payload, true);
+}
 
 // Entity names in the configured language.
 const char* label(const char* key) {
@@ -84,14 +98,14 @@ String configTopic(const String& prefix, const char* component, const char* obje
 void publishConfig(const char* component, const char* object, JsonDocument& doc) {
   const String t = configTopic(config.discovery_prefix, component, object);
   if (doc.isNull()) {  // removes the entity
-    client.publish(t.c_str(), "", true);
+    publish(t, "");
     return;
   }
   doc["unique_id"] = id + "_" + object;
   addDevice(doc.as<JsonObject>());
   String payload;
   serializeJson(doc, payload);
-  client.publish(t.c_str(), payload.c_str(), true);
+  publish(t, payload.c_str());
 }
 
 struct SensorSpec {
@@ -137,7 +151,7 @@ constexpr struct {
 
 // Empty retained configs: Home Assistant deletes the entities.
 void removeDiscovery(const String& prefix) {
-  for (const auto& e : kEntities) client.publish(configTopic(prefix, e.component, e.object).c_str(), "", true);
+  for (const auto& e : kEntities) publish(configTopic(prefix, e.component, e.object), "");
 }
 
 void publishDiscovery() {
@@ -204,7 +218,7 @@ void publishDiag() {
   if (configChangedAt()) doc["config_changed"] = isoTime(configChangedAt());
   String payload;
   serializeJson(doc, payload);
-  client.publish(topic("diag").c_str(), payload.c_str(), true);
+  publish(topic("diag"), payload.c_str());
 }
 
 void publishState(const Reading& good) {
@@ -222,7 +236,7 @@ void publishState(const Reading& good) {
   if (good.at_epoch) doc["time"] = isoTime(good.at_epoch);
   String payload;
   serializeJson(doc, payload);
-  if (client.publish(topic("state").c_str(), payload.c_str(), true)) state_pending = false;
+  if (publish(topic("state"), payload.c_str())) state_pending = false;
 }
 
 bool connect() {
@@ -240,7 +254,7 @@ bool connect() {
   logMsg("MQTT connected to %s:%u", config.mqtt_host.c_str(), config.mqtt_port);
   ever_connected = true;
   mqtt_logged_down = false;
-  client.publish(will.c_str(), "online", true);
+  publish(will, "online");
   client.subscribe(topic("cmd").c_str());
   ha_status_topic = config.discovery_prefix + "/status";
   if (config.ha_discovery) client.subscribe(ha_status_topic.c_str());
@@ -259,7 +273,7 @@ void mqttBegin(const String& device_id) {
 
 void mqttReconfigure() {
   if (client.connected()) {
-    client.publish(topic("availability").c_str(), "offline", true);
+    publish(topic("availability"), "offline");
     client.disconnect();
   }
   base = config.mqtt_prefix + "/" + id;
@@ -296,7 +310,7 @@ void mqttPublishReading(const Reading& attempt, const Reading& good, bool new_go
   if (!client.connected()) return;
   if (attempt.at_ms) {
     const String status = attempt.ok ? String("ok") : attempt.error.substring(0, 200);
-    client.publish(topic("status").c_str(), status.c_str(), true);
+    publish(topic("status"), status.c_str());
   }
   // Values are only sent after a new successful reading: Home Assistant shows
   // them as unavailable once three readings in a row are missing.
@@ -310,7 +324,7 @@ void mqttPublishUpdate() {
   otaToHomeAssistant(doc.to<JsonObject>());
   String payload;
   serializeJson(doc, payload);
-  client.publish(topic("update").c_str(), payload.c_str(), true);
+  publish(topic("update"), payload.c_str());
 }
 
 void mqttPublishPhoto() {
@@ -318,8 +332,25 @@ void mqttPublishPhoto() {
   if (!client.connected() || !p.size) return;
   const String t = topic("image");
   // Streamed: the photo is larger than the client buffer.
+  esp_task_wdt_reset();
   if (!client.beginPublish(t.c_str(), p.size, true)) return;
-  client.write(p.jpeg, p.size);
+  const uint32_t start = millis();
+  size_t sent = 0;
+  while (sent < p.size) {
+    esp_task_wdt_reset();
+    const size_t n = std::min(kPhotoChunk, p.size - sent);
+    if (client.write(p.jpeg + sent, n) != n) break;
+    sent += n;
+    if (millis() - start > kPhotoBudgetMs) break;
+  }
+  if (sent < p.size) {
+    // A message cut short leaves the stream unusable: close the socket (a
+    // DISCONNECT packet would land inside the payload) and connect again.
+    logMsg("MQTT: photo cut after %u of %u bytes in %lu ms, reconnecting", static_cast<unsigned>(sent),
+           static_cast<unsigned>(p.size), static_cast<unsigned long>(millis() - start));
+    net.stop();
+    return;
+  }
   client.endPublish();
 }
 

@@ -3,6 +3,14 @@
 One section per release, newest first. The section of a release becomes its release notes, which
 Home Assistant shows on the *Firmware* entity: keep it short, the first 250 characters matter.
 
+## v0.8.8
+
+2026-12-13
+
+- On a weak Wi-Fi link the device restarted by its watchdog after losing MQTT: sending the photo and
+  the Home Assistant messages could hold it for over a minute. The photo now goes out in chunks within
+  20 s, and the connection starts again if it does not get through.
+
 ## v0.8.7
 
 2026-11-25
