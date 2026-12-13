@@ -89,10 +89,10 @@ jobs:
           cat release-notes.md
       - name: Release
         if: github.ref_type == 'tag'
-        uses: softprops/action-gh-release@v2
-        with:
-          files: dist/*.bin
-          body_path: release-notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # The gh CLI of the runner: the account allows no third-party release action.
+        run: gh release create "$GITHUB_REF_NAME" dist/*.bin --verify-tag --title "$GITHUB_REF_NAME" --notes-file release-notes.md
 
   pages:
     needs: firmware
