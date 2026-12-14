@@ -23,7 +23,6 @@ also accepts firmware uploads, to try the update tools.
 | `flasher/index.html` | the flasher page on GitHub Pages |
 | `tools/` | simulator, test images, fonts, update tools |
 | `skills/gauge-cam/` | the skill for AI agents ([AI agents](agents.md)) |
-| `docs/plan-refonte-ux.md` | design decisions of the interface |
 
 The interface uses two fonts cut down by `tools/subset_fonts.py` (SIL OFL, `web/fonts-license.txt`).
 The flasher page uses the same ones. More languages go in `web/i18n.js`.

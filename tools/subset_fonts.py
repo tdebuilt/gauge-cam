@@ -4,7 +4,7 @@
     python3 -m venv /tmp/font-venv && /tmp/font-venv/bin/pip install fonttools brotli
     /tmp/font-venv/bin/python tools/subset_fonts.py
 
-Sources: the fonts embedded in maquette/propositions/fonts.css: IBM Plex Mono,
+Sources: the fonts embedded in tools/fonts.css: IBM Plex Mono,
 renamed Gauge Mono once cut, and Manrope (SIL Open Font License 1.1, see
 web/fonts-license.txt). Body text uses the system font, so the device carries
 two small files only.
@@ -18,7 +18,7 @@ from fontTools import subset
 from fontTools.ttLib import TTFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SOURCE = os.path.join(ROOT, "maquette", "propositions", "fonts.css")
+SOURCE = os.path.join(ROOT, "tools", "fonts.css")
 FONTS = {("IBM Plex Mono", "500"): "gaugemono.woff2", ("Manrope", "800"): "manrope.woff2"}
 # "Plex" is a Reserved Font Name: a modified (subset) font must not carry it.
 RENAME = {"IBM Plex Mono": "Gauge Mono", "IBMPlexMono": "GaugeMono"}
